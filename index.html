@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Relais · FSM Travel Check</title>
+<style>
+:root{color-scheme:light;--ink:#172d32;--muted:#53676b;--teal:#12615b;--lime:#d5f293;--line:#d9e2dc}
+*{box-sizing:border-box}body{margin:0;background:#f4f6f1;color:var(--ink);font:16px/1.5 "DM Sans",system-ui,sans-serif}header{background:#102f32;color:white;padding:16px max(5vw,18px);display:flex;justify-content:space-between;align-items:center}.brand{font-size:23px;letter-spacing:-1px;font-weight:750}.mark{color:var(--lime);margin-right:9px}.tag,small,label,th{font-size:13px}.tag{color:#d9e8dd}main{max-width:1200px;margin:auto;padding:30px clamp(14px,3vw,44px)}h1,h2,h3,p{margin:0}h1{font-size:clamp(32px,4vw,52px);line-height:1.07;letter-spacing:-.055em}h2{font-size:22px;letter-spacing:-.035em}.heading,.bar,.title,.actions{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}.heading{margin:0 0 22px}.sub{color:var(--muted);margin-top:8px}.hero{padding:24px 28px;background:#143b3e;color:#fff;border-radius:19px;display:grid;grid-template-columns:2fr 1fr;gap:12px}.hero small{color:#d5e5dd}.hero strong{display:block;font-size:28px}.hero .metric{color:var(--lime);font-size:38px;line-height:1.2}.hero .warn{color:#ffdbae}.grid{display:grid;grid-template-columns:minmax(260px,.85fr) minmax(0,1.55fr);gap:16px;margin:16px 0}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}.fields{display:grid;gap:13px;margin-top:14px}label{display:grid;gap:4px;font-weight:650;color:#395259}input,button{font:inherit}input{width:100%;min-width:0;color:var(--ink);background:#fafcf9;border:1px solid #a9bcb5;border-radius:7px;padding:8px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}button{cursor:pointer;border:1px solid #adc1b6;border-radius:8px;padding:8px 12px;background:white;color:var(--ink);font-size:14px;font-weight:650}button:hover{background:#f1f5e9}button.primary{background:var(--teal);color:white;border-color:var(--teal)}button:focus-visible,input:focus-visible{outline:3px solid #38879a;outline-offset:2px}.crew{padding:14px 0;border-bottom:1px solid var(--line)}.crew:last-child{border:0}.crew summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px}.crew summary strong:before{content:'▸';color:var(--teal);margin-right:8px}.crew[open] summary strong:before{content:'▾'}.chip{font-size:12px;border-radius:20px;padding:3px 9px;background:#e6f3df;color:#2e5a31}.late{background:#fff0df;color:#844408}.neutral{background:#edf1f2;color:#42595c}.timeline{display:flex;gap:3px;height:13px;border-radius:8px;overflow:hidden;background:#e7ebe6;margin:10px 0 4px}.seg{min-width:1px}.travel{background:#659aa7}.wait{background:#e4c47c}.work{background:#438078}.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:13px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}.plan{padding:12px 0}.plan+.plan{border-top:1px solid var(--line)}.fine{font-size:13px;color:var(--muted)}.actions{justify-content:flex-start;margin-top:16px}.error{color:#8c382c}.notice{min-height:1.4em}#printTitle{display:none}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.hero{padding:18px;grid-template-columns:1fr auto}.hero strong{font-size:20px}.hero .metric{font-size:28px}.panel{padding:16px}main{padding-top:20px}.pair{grid-template-columns:1fr}.bar{align-items:flex-start}.tag{font-size:11px}}
+@media print{header,.actions,button,.grid,.notice{display:none!important}main{padding:0}.hero,.panel{break-inside:avoid}#printTitle{display:block}.hero{color:black;background:white;border:1px solid #aaa}.hero small,.hero .metric{color:black}}
+</style></head><body><header><div class="brand"><span class="mark">◒</span>Relais</div><div class="tag">Field Service · Travel Check</div></header>
+<main><div class="heading"><div><h1>Plan de déplacement</h1><p class="sub" id="context"></p></div><button id="print">Imprimer la synthèse</button></div>
+<section class="hero" aria-live="polite"><div><small id="verdict">Simulation</small><strong id="best"></strong></div><div><small id="measure">Marge disponible</small><strong id="margin" class="metric"></strong></div></section>
+<div class="grid"><section class="panel"><h2>Rendez-vous</h2><div class="fields"><label>Intervention<input id="job" maxlength="120"></label><label>Ouverture du créneau<input id="opening" type="datetime-local"></label><label>Fin du créneau<input id="closing" type="datetime-local"></label><label>Durée sur site (min)<input id="duration" type="number" min="1" max="1440"></label></div><p class="fine" id="timezone"></p></section>
+<section class="panel"><div class="bar"><h2>Équipe terrain</h2><button id="add">+ Technicien</button></div><div id="agents"></div></section></div>
+<section class="panel"><div class="bar"><h2>Comparaison des trajets</h2><div class="legend"><span><i class="travel"></i>Trajet</span><span><i class="wait"></i>Attente</span><span><i class="work"></i>Intervention</span></div></div><p id="printTitle"></p><div id="plans"></div></section>
+<div class="actions"><button class="primary" id="save">Enregistrer sur cet appareil</button><button id="load">Recharger la sauvegarde</button><button id="reset">Rétablir le scénario initial</button></div><p class="notice fine" role="status" id="notice"></p></main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const linkedTask=document.querySelector('meta[name="fsm-task"]')?.content || '';
+const storageKey='relais-v1:'+ (linkedTask || 'demo');
+const dateFmt=new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const stamp=v=>dateFmt.format(new Date(v));
+const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
+const emptyAgent=()=>({name:'',prior:'',travel:'',buffer:0});
+function initial(){
+  if(linkedTask) return {job:linkedTask,opening:'',closing:'',duration:'',agents:[emptyAgent()]};
+  const date='2026-12-07T';
+  return {job:'Installation fibre · Casablanca',opening:date+'10:00',closing:date+'10:45',duration:45,agents:[
+    {name:'Salma',prior:date+'09:30',travel:20,buffer:0},
+    {name:'Yassine',prior:date+'09:40',travel:35,buffer:0},
+    {name:'Imane',prior:date+'09:10',travel:30,buffer:5}]};
+}
+function minutes(value,min){
+  if(value==='' || value==null) return NaN;
+  const n=Number(value);
+  return Number.isInteger(n)&&n>=min&&n<=1440?n:NaN;
+}
+function evaluateRoute(task,agent){
+  const opening=Date.parse(task.opening), closing=Date.parse(task.closing), prior=Date.parse(agent.prior);
+  const duration=minutes(task.duration,1),travel=minutes(agent.travel,0),buffer=minutes(agent.buffer,0);
+  if(![opening,closing,prior,duration,travel,buffer].every(Number.isFinite)||closing<=opening||!agent.name.trim()) return null;
+  const arrival=prior+(travel+buffer)*60000;
+  const start=Math.max(arrival,opening),end=start+duration*60000;
+  return {prior,arrival,start,end,travel,buffer,duration,wait:(start-arrival)/60000,margin:(closing-end)/60000};
+}
+let state=initial();
+const taskKeys=['job','opening','closing','duration'];
+const agentKeys=['name','prior','travel','buffer'];
+function message(text){el('notice').textContent=text;}
+function draw(){
+  for(const key of taskKeys) el(key).value=state[key];
+  el('context').textContent=linkedTask?'Work Order Task · '+linkedTask:'Casablanca · Simulation avec données fictives';
+  el('timezone').textContent='Fuseau du navigateur · '+zone;
+  el('agents').replaceChildren();
+  state.agents.forEach((agent,index)=>{
+    const card=document.createElement('details');
+    card.className='crew'; card.open=index===0;
+    card.innerHTML='<summary><strong></strong><span class="chip"></span></summary><div class="fields"><label>Nom du technicien<input maxlength="80"></label><label>Fin de la mission précédente<input type="datetime-local"></label><div class="pair"><label>Trajet (min)<input type="number" min="0" max="1440"></label><label>Aléa de circulation (min)<input type="number" min="0" max="1440"></label></div><button type="button">Retirer ce technicien</button></div>';
+    card.querySelectorAll('input').forEach((input,i)=>{
+      input.value=agent[agentKeys[i]];
+      input.oninput=()=>{agent[agentKeys[i]]=input.value;update();message('');};
+    });
+    card.querySelector('button').onclick=()=>{state.agents.splice(index,1);draw();};
+    el('agents').append(card);
+  });
+  update();
+}
+function make(tag,text,cls){
+  const item=document.createElement(tag);item.textContent=text;if(cls)item.className=cls;return item;
+}
+function update(){
+  const routes=state.agents.map((a,index)=>({a,index,r:evaluateRoute(state,a)}));
+  for(const {a,index,r} of routes){
+    const card=el('agents').children[index];card.querySelector('strong').textContent=a.name.trim()||'Nouveau technicien';
+    const chip=card.querySelector('.chip');
+    chip.className='chip '+(!r?'neutral':r.margin<0?'late':'');
+    chip.textContent=!r?'À compléter':r.margin<0?'Retard '+(-r.margin)+' min':'Compatible';
+  }
+  const valid=routes.filter(x=>x.r).sort((x,y)=>y.r.margin-x.r.margin || (x.r.travel+x.r.buffer)-(y.r.travel+y.r.buffer));
+  const top=valid[0],ok=top&&top.r.margin>=0;
+  el('verdict').textContent=!top?'Simulation incomplète':ok?'Meilleur créneau calculé':'Aucun créneau compatible parmi les dossiers complets';
+  el('best').textContent=top?top.a.name+' · '+stamp(top.r.end):'Complétez les horaires';
+  el('measure').textContent=top&&!ok?'Retard minimal':'Marge disponible';
+  el('margin').textContent=top?Math.abs(top.r.margin)+' min':'—';
+  el('margin').className='metric '+(top&&!ok?'warn':'');
+  const plans=el('plans');plans.replaceChildren();
+  el('printTitle').textContent=state.job+' · '+state.opening+' → '+state.closing+' · '+zone;
+  if(valid.length!==routes.length||!valid.length) plans.append(make('p','Renseignez le nom, les horaires et les durées. La fermeture doit suivre l’ouverture. Seuls les dossiers complets sont comparés.','fine'));
+  for(const {a,r} of valid){
+    const row=make('div','','plan');row.append(make('strong',a.name));
+    const strip=make('div','','timeline');strip.setAttribute('aria-hidden','true');
+    for(const [cls,n] of [['travel',r.travel+r.buffer],['wait',r.wait],['work',r.duration]]){
+      if(n>0){const block=make('div','','seg '+cls);block.style.flexGrow=n;strip.append(block);}
+    }
+    row.append(strip,make('div','Départ '+stamp(r.prior)+' · Arrivée '+stamp(r.arrival)+' · Début '+stamp(r.start)+' · Fin '+stamp(r.end),'fine'));
+    row.append(make('div',r.margin<0?'Retard de '+(-r.margin)+' min. Fermeture nécessaire à '+stamp(r.end)+'.':'Marge de '+r.margin+' min · attente avant intervention : '+r.wait+' min.','fine'));plans.append(row);
+  }
+}
+for(const key of taskKeys) el(key).oninput=()=>{state[key]=el(key).value;update();message('');};
+el('add').onclick=()=>{state.agents.push(emptyAgent());draw();const last=el('agents').lastElementChild;last.open=true;last.querySelector('input').focus();};
+el('save').onclick=()=>{try{localStorage.setItem(storageKey,JSON.stringify(state));message('Simulation enregistrée sur cet appareil.');}catch{message('Enregistrement local indisponible dans ce navigateur.');}};
+el('load').onclick=()=>{try{const data=localStorage.getItem(storageKey);if(!data){message('Aucune sauvegarde pour cette simulation.');return;}
+  const saved=JSON.parse(data);
+  const simple=v=>typeof v==='string'||typeof v==='number';
+  if(!taskKeys.every(k=>simple(saved[k]))||!Array.isArray(saved.agents)||!saved.agents.every(a=>a&&typeof a.name==='string'&&agentKeys.every(k=>simple(a[k]))))throw Error();
+  state=saved;draw();message('Sauvegarde rechargée.');
+}catch{message('Impossible de lire la sauvegarde locale.');}};
+el('reset').onclick=()=>{state=initial();draw();message('Scénario initial rétabli.');};
+el('print').onclick=()=>window.print();
+draw();
+</script></body></html>
